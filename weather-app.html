@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather App</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 16px; background: #1f3864; }
+  .card { width: 100%; max-width: 380px; background: #fff; border-radius: 16px; padding: 24px; text-align: center; }
+  form { display: flex; gap: 8px; margin: 16px 0; }
+  input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+  button { padding: 12px 16px; border: 0; border-radius: 8px; background: #1f3864; color: #fff; cursor: pointer; }
+  #temp { font-size: 56px; font-weight: bold; margin: 8px 0; }
+  p { margin: 6px 0; color: #444; }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Weather App</h1>
+  <form id="form">
+    <input id="city" placeholder="City name, e.g. Lahore" required>
+    <button>Search</button>
+  </form>
+  <p id="status" aria-live="polite"></p>
+  <section id="result" hidden>
+    <h2 id="place"></h2>
+    <div id="temp"></div>
+    <p id="condition"></p>
+    <p id="humidity"></p>
+    <p id="wind"></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+
+function describe(code) {
+  if (code === 0) return "Clear sky";
+  if (code <= 3) return "Partly cloudy / Cloudy";
+  if (code <= 48) return "Fog";
+  if (code <= 67) return "Drizzle / Rain";
+  if (code <= 77) return "Snow";
+  if (code <= 82) return "Rain showers";
+  if (code <= 86) return "Snow showers";
+  return "Thunderstorm";
+}
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Server error, try again.");
+  return res.json();
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const city = $("city").value.trim();
+  if (!city) return;
+  $("status").textContent = "Loading...";
+  $("result").hidden = true;
+  try {
+    const geo = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`);
+    if (!geo.results) throw new Error("City not found.");
+    const { latitude, longitude, name, country } = geo.results[0];
+    const data = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m`);
+    const now = data.current;
+    $("place").textContent = country ? `${name}, ${country}` : name;
+    $("temp").textContent = `${Math.round(now.temperature_2m)}°C`;
+    $("condition").textContent = describe(now.weather_code);
+    $("humidity").textContent = `Humidity: ${now.relative_humidity_2m}%`;
+    $("wind").textContent = `Wind: ${now.wind_speed_10m} km/h`;
+    $("result").hidden = false;
+    $("status").textContent = "";
+  } catch (err) {
+    $("status").textContent = err instanceof TypeError ? "Internet connection check karein." : err.message;
+  }
+});
+</script>
+</body>
+</html>
